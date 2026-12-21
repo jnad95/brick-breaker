@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required files exist
+        run: |
+          for file in index.html test.html README.md; do
+            test -f "$file" || (echo "Missing required file: $file" && exit 1)
+          done
+
+      - name: Validate inline JavaScript syntax and no external dependencies
+        run: |
+          python3 - <<'EOF'
+          import re, subprocess, sys, tempfile
+
+          for filename in ("index.html", "test.html"):
+              with open(filename, "r", encoding="utf-8") as f:
+                  content = f.read()
+
+              if filename == "index.html":
+                  if re.search(r'<script[^>]+src=|<link[^>]+href=["\']https?://', content, re.I):
+                      print(f"ERROR: External dependency detected in {filename}")
+                      sys.exit(1)
+
+              scripts = re.findall(r"<script[^>]*>(.*?)</script>", content, re.S | re.I)
+              if not scripts:
+                  print(f"ERROR: No inline <script> found in {filename}")
+                  sys.exit(1)
+
+              for idx, script in enumerate(scripts, 1):
+                  with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as tf:
+                      tf.write(script)
+                      tf.flush()
+                      res = subprocess.run(["node", "--check", tf.name], capture_output=True, text=True)
+                      if res.returncode != 0:
+                          print(f"ERROR: JS syntax error in {filename} script #{idx}:\n{res.stderr}")
+                          sys.exit(1)
+              print(f"OK: {filename} passed syntax checks ({len(scripts)} script block(s))")
+          EOF
+
+      - name: Run browser test suite (test.html) in headless Chromium
+        run: |
+          CHROME=$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)
+          if [ -z "$CHROME" ]; then
+            echo "ERROR: No Chromium/Chrome binary found on runner"
+            exit 1
+          fi
+
+          python3 -m http.server 18923 --bind 127.0.0.1 >/dev/null 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          sleep 1
+
+          "$CHROME" \
+            --headless=new \
+            --no-sandbox \
+            --disable-gpu \
+            --virtual-time-budget=8000 \
+            --dump-dom \
+            "http://127.0.0.1:18923/test.html" > /tmp/test_dom.html
+
+          python3 - <<'EOF'
+          import re, sys
+
+          html = open("/tmp/test_dom.html", encoding="utf-8").read()
+          summary_match = re.search(r'id="summaryBar"[^>]*>(.*?)</div>', html, re.S)
+          if not summary_match:
+              print("ERROR: Could not locate #summaryBar in rendered test.html")
+              sys.exit(1)
+
+          summary_text = summary_match.group(1).strip()
+          print(f"Test summary: {summary_text}")
+
+          counts = re.match(r"(\d+)/(\d+)\s+tests passed", summary_text)
+          if not counts:
+              print("ERROR: Unexpected summary format")
+              sys.exit(1)
+
+          passed, total = int(counts.group(1)), int(counts.group(2))
+          rows = re.findall(
+              r'<tr>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td>(.*?)</td>\s*<td><span class="badge (pass|fail)">(.*?)</span></td>\s*</tr>',
+              html,
+              re.S,
+          )
+          for name, exp, act, cls, badge in rows:
+              if badge != "PASS":
+                  print(f"FAIL: {name.strip()} | Expected: {exp.strip()} | Actual: {act.strip()}")
+
+          if total == 0 or passed != total:
+              sys.exit(1)
+          EOF
