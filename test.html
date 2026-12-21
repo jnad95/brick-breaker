@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Brick Breaker - Test Suite</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #141428;
+      color: #eaeaf5;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 20px;
+      line-height: 1.45;
+    }
+
+    h1 {
+      font-size: 24px;
+      margin-bottom: 12px;
+      color: #ffffff;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background-color: #4d88ff;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #3a73e6;
+    }
+
+    .status {
+      font-size: 14px;
+      color: #b8b8d8;
+    }
+
+    .error-banner {
+      display: none;
+      background-color: #4a1c24;
+      border: 1px solid #ff4d6d;
+      color: #ffd6de;
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    .iframe-wrap {
+      margin-bottom: 20px;
+      border: 1px solid #2e2e54;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #1a1a2e;
+      display: inline-block;
+    }
+
+    iframe {
+      display: block;
+      width: 820px;
+      height: 620px;
+      border: none;
+      transform-origin: top left;
+    }
+
+    .panel {
+      background-color: #1c1c36;
+      border: 1px solid #2e2e54;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      background-color: #252547;
+      color: #d8d8f0;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid #383868;
+      font-weight: 600;
+    }
+
+    tbody tr:nth-child(even) {
+      background-color: rgba(255, 255, 255, 0.02);
+    }
+
+    tbody tr.section-row td {
+      background-color: #222242;
+      color: #8ab4ff;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 8px 12px;
+      border-top: 1px solid #383868;
+      border-bottom: 1px solid #383868;
+    }
+
+    td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #29294a;
+      vertical-align: top;
+      word-break: break-word;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 12px;
+      text-align: center;
+      min-width: 52px;
+    }
+
+    .pass {
+      background-color: rgba(77, 255, 136, 0.16);
+      color: #4dff88;
+      border: 1px solid rgba(77, 255, 136, 0.4);
+    }
+
+    .fail {
+      background-color: rgba(255, 77, 109, 0.16);
+      color: #ff4d6d;
+      border: 1px solid rgba(255, 77, 109, 0.4);
+    }
+
+    .summary {
+      padding: 14px 16px;
+      font-size: 16px;
+      font-weight: 700;
+      background-color: #252547;
+      border-top: 1px solid #383868;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .summary.all-pass {
+      color: #4dff88;
+    }
+
+    .summary.has-fail {
+      color: #ff4d6d;
+    }
+
+    details {
+      margin-bottom: 16px;
+    }
+
+    summary {
+      cursor: pointer;
+      color: #b8b8d8;
+      font-size: 14px;
+      margin-bottom: 8px;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>Brick Breaker Test Harness</h1>
+
+  <div class="toolbar">
+    <button id="rerunBtn">Re-run all</button>
+    <span class="status" id="statusText">Loading game iframe...</span>
+  </div>
+
+  <div class="error-banner" id="errorBanner"></div>
+
+  <details open>
+    <summary>Game Under Test (iframe)</summary>
+    <div class="iframe-wrap">
+      <iframe id="gameFrame" src="index.html" title="Brick Breaker Game"></iframe>
+    </div>
+  </details>
+
+  <div class="panel">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 34%;">Test Name</th>
+          <th style="width: 28%;">Expected</th>
+          <th style="width: 28%;">Actual</th>
+          <th style="width: 10%;">PASS/FAIL</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+    <div class="summary" id="summaryBar">Running tests...</div>
+  </div>
+
+  <script>
+    const iframe = document.getElementById('gameFrame');
+    const resultsBody = document.getElementById('resultsBody');
+    const summaryBar = document.getElementById('summaryBar');
+    const statusText = document.getElementById('statusText');
+    const rerunBtn = document.getElementById('rerunBtn');
+    const errorBanner = document.getElementById('errorBanner');
+
+    function dispatchKey(win, type, key, code) {
+      const evt = new win.KeyboardEvent(type, {
+        key,
+        code,
+        bubbles: true,
+        cancelable: true
+      });
+      win.dispatchEvent(evt);
+    }
+
+    function pressKey(win, key, code) {
+      dispatchKey(win, 'keydown', key, code);
+      dispatchKey(win, 'keyup', key, code);
+    }
+
+    function dispatchMouseMove(win, canvas, canvasX, canvasY) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = rect.width ? rect.width / canvas.width : 1;
+      const scaleY = rect.height ? rect.height / canvas.height : 1;
+      const evt = new win.MouseEvent('mousemove', {
+        clientX: rect.left + canvasX * scaleX,
+        clientY: rect.top + canvasY * scaleY,
+        bubbles: true,
+        cancelable: true
+      });
+      canvas.dispatchEvent(evt);
+    }
+
+    function captureDrawnTexts(g) {
+      const calls = [];
+      const origFillText = g.ctx.fillText.bind(g.ctx);
+      g.ctx.fillText = (text, x, y, maxWidth) => {
+        calls.push({ text: String(text), x, y, align: g.ctx.textAlign, alpha: g.ctx.globalAlpha });
+        return origFillText(text, x, y, maxWidth);
+      };
+      try {
+        g.draw();
+      } finally {
+        g.ctx.fillText = origFillText;
+      }
+      return calls;
+    }
+
+    function assertResult(ok, expected, actual) {
+      return { passed: Boolean(ok), expected: String(expected), actual: String(actual) };
+    }
+
+    function approxEqual(a, b, eps = 0.01) {
+      return Math.abs(a - b) <= eps;
+    }
+
+    function buildTests(win, g) {
+      const DT = 1 / 60;
+
+      return [
+        // --- STATE MACHINE ---
+        {
+          section: 'STATE MACHINE',
+          name: "Initial state is 'ready'",
+          run() {
+            g.resetGame();
+            return assertResult(g.state === 'ready', "'ready'", `'${g.state}'`);
+          }
+        },
+        {
+          name: "Pressing spacebar transitions to 'playing'",
+          run() {
+            g.resetGame();
+            pressKey(win, ' ', 'Space');
+            return assertResult(g.state === 'playing', "'playing'", `'${g.state}'`);
+          }
+        },
+        {
+          name: "Pressing 'P' during play transitions to 'paused'",
+          run() {
+            g.resetGame();
+            pressKey(win, ' ', 'Space');
+            pressKey(win, 'p', 'KeyP');
+            return assertResult(g.state === 'paused', "'paused'", `'${g.state}'`);
+          }
+        },
+        {
+          name: "Pressing 'P' again returns to 'playing'",
+          run() {
+            g.resetGame();
+            pressKey(win, ' ', 'Space');
+            pressKey(win, 'p', 'KeyP');
+            pressKey(win, 'P', 'KeyP');
+            return assertResult(g.state === 'playing', "'playing'", `'${g.state}'`);
+          }
+        },
+        {
+          name: "Ball falling below paddle transitions to 'gameover' (when lives = 0)",
+          run() {
+            g.resetGame();
+            pressKey(win, ' ', 'Space');
+            g.lives = 1;
+            g.ball.x = g.canvas.width / 2;
+            g.ball.y = g.canvas.height + g.ball.radius + 5;
+            g.ball.vx = 0;
+            g.ball.vy = 200;
+            g.update(DT);
+            return assertResult(
+              g.state === 'gameover' && g.lives === 0,
+              "state='gameover', lives=0",
+              `state='${g.state}', lives=${g.lives}`
+            );
+          }
+        },
+        {
+          name: "All bricks destroyed transitions to 'won'",
+          run() {
+            g.resetGame();
+            pressKey(win, ' ', 'Space');
+            g.bricks.forEach((b, idx) => { b.hp = idx === 0 ? 1 : 0; });
+            const target = g.bricks[0];
+            g.ball.x = target.x + target.width / 2;
+            g.ball.y = target.y + target.height + g.ball.radius - 1;
+            g.ball.vx = 0;
+            g.ball.vy = -200;
+            g.update(DT);
+            return assertResult(g.state === 'won', "'won'", `'${g.state}'`);
+          }
+        },
+        {
+          name: "Pressing 'R' from 'gameover' or 'won' resets to 'ready'",
+          run() {
+            g.resetGame();
+            g.state = 'gameover';
+            g.score = 120;
+            g.lives = 0;
+            pressKey(win, 'r', 'KeyR');
+            const afterGameover = g.state;
+
+            g.state = 'won';
+            g.score = 500;
+            pressKey(win, 'R', 'KeyR');
+            const afterWon = g.state;
+
+            return assertResult(
+              afterGameover === 'ready' && afterWon === 'ready' && g.score === 0 && g.lives === 3,
+              "after gameover='ready', after won='ready', score=0, lives=3",
+              `after gameover='${afterGameover}', after won='${afterWon}', score=${g.score}, lives=${g.lives}`
+            );
+          }
+        },
+
+        // --- PADDLE ---
+        {
+          section: 'PADDLE',
+          name: 'Arrow left moves paddle left by expected pixels per frame',
+          run() {
+            g.resetGame();
+            const startX = g.paddle.x;
+            const expectedDelta = g.paddle.speed * DT;
+            dispatchKey(win, 'keydown', 'ArrowLeft', 'ArrowLeft');
+            g.update(DT);
+            dispatchKey(win, 'keyup', 'ArrowLeft', 'ArrowLeft');
+            const actualDelta = startX - g.paddle.x;
+            return assertResult(
+              approxEqual(actualDelta, expectedDelta, 0.05),
+              `${expectedDelta.toFixed(2)}px left`,
+              `${actualDelta.toFixed(2)}px left`
+            );
+          }
+        },
+        {
+          name: 'Arrow right moves paddle right',
+          run() {
+            g.resetGame();
+            const startX = g.paddle.x;
+            const expectedDelta = g.paddle.speed * DT;
+            dispatchKey(win, 'keydown', 'ArrowRight', 'ArrowRight');
+            g.update(DT);
+            dispatchKey(win, 'keyup', 'ArrowRight', 'ArrowRight');
+            const actualDelta = g.paddle.x - startX;
+            return assertResult(
+              approxEqual(actualDelta, expectedDelta, 0.05),
+              `${expectedDelta.toFixed(2)}px right`,
+              `${actualDelta.toFixed(2)}px right`
+            );
+          }
+        },
+        {
+          name: 'Paddle does not go off left edge (clamped to 0)',
+          run() {
+            g.resetGame();
+            g.paddle.x = 2;
+            dispatchKey(win, 'keydown', 'ArrowLeft', 'ArrowLeft');
+            for (let i = 0; i < 10; i++) g.update(DT);
+            dispatchKey(win, 'keyup', 'ArrowLeft', 'ArrowLeft');
+            return assertResult(g.paddle.x === 0, 'x = 0', `x = ${g.paddle.x}`);
+          }
+        },
+        {
+          name: 'Paddle does not go off right edge (clamped to canvas width - paddle width)',
+          run() {
+            g.resetGame();
+            const maxX = g.canvas.width - g.paddle.width;
+            g.paddle.x = maxX - 2;
+            dispatchKey(win, 'keydown', 'ArrowRight', 'ArrowRight');
+            for (let i = 0; i < 10; i++) g.update(DT);
+            dispatchKey(win, 'keyup', 'ArrowRight', 'ArrowRight');
+            return assertResult(g.paddle.x === maxX, `x = ${maxX}`, `x = ${g.paddle.x}`);
+          }
+        },
+        {
+          name: 'Mouse movement positions paddle at cursor X',
+          run() {
+            g.resetGame();
+            const cursorX = 250;
+            dispatchMouseMove(win, g.canvas, cursorX, 300);
+            const expectedX = cursorX - g.paddle.width / 2;
+            return assertResult(
+              approxEqual(g.paddle.x, expectedX, 1),
+              `paddle.x ≈ ${expectedX}`,
+              `paddle.x = ${g.paddle.x.toFixed(2)}`
+            );
+          }
+        },
+
+        // --- BALL PHYSICS ---
+        {
+          section: 'BALL PHYSICS',
+          name: 'Ball bounces off left wall (x velocity inverts)',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.ball.x = g.ball.radius + 1;
+            g.ball.y = 300;
+            g.ball.vx = -300;
+            g.ball.vy = 0;
+            g.update(DT);
+            return assertResult(g.ball.vx > 0, 'vx > 0', `vx = ${g.ball.vx.toFixed(2)}`);
+          }
+        },
+        {
+          name: 'Ball bounces off right wall',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.ball.x = g.canvas.width - g.ball.radius - 1;
+            g.ball.y = 300;
+            g.ball.vx = 300;
+            g.ball.vy = 0;
+            g.update(DT);
+            return assertResult(g.ball.vx < 0, 'vx < 0', `vx = ${g.ball.vx.toFixed(2)}`);
+          }
+        },
+        {
+          name: 'Ball bounces off top wall',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.ball.x = 400;
+            g.ball.y = g.ball.radius + 1;
+            g.ball.vx = 0;
+            g.ball.vy = -300;
+            g.update(DT);
+            return assertResult(g.ball.vy > 0, 'vy > 0', `vy = ${g.ball.vy.toFixed(2)}`);
+          }
+        },
+        {
+          name: "Ball bounces off bottom (life lost, state -> 'ready' if lives > 0)",
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.lives = 3;
+            g.ball.x = 400;
+            g.ball.y = g.canvas.height + g.ball.radius + 2;
+            g.ball.vx = 0;
+            g.ball.vy = 200;
+            g.update(DT);
+            return assertResult(
+              g.lives === 2 && g.state === 'ready',
+              "lives=2, state='ready'",
+              `lives=${g.lives}, state='${g.state}'`
+            );
+          }
+        },
+        {
+          name: 'Ball bounces off paddle (y velocity inverts, angle changes based on hit position)',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.paddle.x = 350;
+            g.ball.x = g.paddle.x + g.paddle.width * 0.75;
+            g.ball.y = g.paddle.y - g.ball.radius - 1;
+            g.ball.vx = 0;
+            g.ball.vy = 320;
+            g.update(DT);
+            return assertResult(
+              g.ball.vy < 0 && g.ball.vx > 0,
+              'vy < 0 and vx > 0',
+              `vx = ${g.ball.vx.toFixed(2)}, vy = ${g.ball.vy.toFixed(2)}`
+            );
+          }
+        },
+        {
+          name: 'Hitting paddle center -> ball goes mostly upward',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.paddle.x = 350;
+            g.ball.x = g.paddle.x + g.paddle.width / 2;
+            g.ball.y = g.paddle.y - g.ball.radius - 1;
+            g.ball.vx = 100;
+            g.ball.vy = 320;
+            g.update(DT);
+            const angleDeg = Math.abs(Math.atan2(g.ball.vx, -g.ball.vy) * 180 / Math.PI);
+            return assertResult(
+              g.ball.vy < 0 && angleDeg < 5,
+              'vy < 0, angle from vertical < 5°',
+              `angle = ${angleDeg.toFixed(2)}° (vx=${g.ball.vx.toFixed(1)}, vy=${g.ball.vy.toFixed(1)})`
+            );
+          }
+        },
+        {
+          name: 'Hitting paddle edge -> ball goes at sharper angle',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.paddle.x = 350;
+            g.ball.x = g.paddle.x + g.paddle.width * 0.5;
+            g.ball.y = g.paddle.y - g.ball.radius - 1;
+            g.ball.vx = 0;
+            g.ball.vy = 320;
+            g.update(DT);
+            const centerAngle = Math.abs(Math.atan2(g.ball.vx, -g.ball.vy) * 180 / Math.PI);
+
+            g.ball.x = g.paddle.x + g.paddle.width - 2;
+            g.ball.y = g.paddle.y - g.ball.radius - 1;
+            g.ball.vx = 0;
+            g.ball.vy = 320;
+            g.update(DT);
+            const edgeAngle = Math.abs(Math.atan2(g.ball.vx, -g.ball.vy) * 180 / Math.PI);
+
+            return assertResult(
+              edgeAngle > 40 && edgeAngle > centerAngle,
+              'edge angle > 40° and > center angle',
+              `edge=${edgeAngle.toFixed(1)}°, center=${centerAngle.toFixed(1)}°`
+            );
+          }
+        },
+        {
+          name: 'Ball speed increases after each brick hit (check velocity magnitude)',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            const b = g.bricks[g.bricks.length - 1];
+            g.ball.x = b.x + b.width / 2;
+            g.ball.y = b.y + b.height + g.ball.radius - 1;
+            g.ball.vx = 0;
+            g.ball.vy = -320;
+            const beforeSpeed = Math.hypot(g.ball.vx, g.ball.vy);
+            g.update(DT);
+            const afterSpeed = Math.hypot(g.ball.vx, g.ball.vy);
+            return assertResult(
+              afterSpeed > beforeSpeed,
+              `speed > ${beforeSpeed.toFixed(2)}`,
+              `before=${beforeSpeed.toFixed(2)}, after=${afterSpeed.toFixed(2)}`
+            );
+          }
+        },
+
+        // --- BRICKS ---
+        {
+          section: 'BRICKS',
+          name: 'Grid is 8 rows x 10 columns',
+          run() {
+            g.resetGame();
+            const rows = new Set(g.bricks.map(b => b.row)).size;
+            const cols = new Set(g.bricks.map(b => b.col)).size;
+            const total = g.bricks.length;
+            return assertResult(
+              rows === 8 && cols === 10 && total === 80,
+              '8 rows x 10 cols (80 bricks)',
+              `${rows} rows x ${cols} cols (${total} bricks)`
+            );
+          }
+        },
+        {
+          name: 'Each row has a distinct color',
+          run() {
+            g.resetGame();
+            const rowColors = [];
+            for (let r = 0; r < 8; r++) {
+              const brick = g.bricks.find(b => b.row === r);
+              rowColors.push(brick.color);
+            }
+            const unique = new Set(rowColors).size;
+            return assertResult(
+              unique === 8,
+              '8 distinct colors',
+              `${unique} distinct colors`
+            );
+          }
+        },
+        {
+          name: 'Ball hitting a brick destroys it (HP 0)',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            const b = g.bricks.find(br => br.row === 7 && br.col === 4);
+            g.ball.x = b.x + b.width / 2;
+            g.ball.y = b.y + b.height + g.ball.radius - 1;
+            g.ball.vx = 0;
+            g.ball.vy = -300;
+            g.update(DT);
+            return assertResult(b.hp === 0, 'hp = 0', `hp = ${b.hp}`);
+          }
+        },
+        {
+          name: 'Ball bounces off brick (y velocity inverts)',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            const b = g.bricks.find(br => br.row === 7 && br.col === 4);
+            g.ball.x = b.x + b.width / 2;
+            g.ball.y = b.y + b.height + g.ball.radius - 1;
+            g.ball.vx = 0;
+            g.ball.vy = -300;
+            g.update(DT);
+            return assertResult(g.ball.vy > 0, 'vy > 0 (inverted)', `vy = ${g.ball.vy.toFixed(2)}`);
+          }
+        },
+        {
+          name: 'Top row brick gives 50 points',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            const b = g.bricks.find(br => br.row === 0 && br.col === 0);
+            g.ball.x = b.x + b.width / 2;
+            g.ball.y = b.y - g.ball.radius + 1;
+            g.ball.vx = 0;
+            g.ball.vy = 200;
+            g.update(DT);
+            return assertResult(g.score === 50, '50 points', `${g.score} points`);
+          }
+        },
+        {
+          name: 'Bottom row brick gives 10 points',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            const b = g.bricks.find(br => br.row === 7 && br.col === 0);
+            g.ball.x = b.x + b.width / 2;
+            g.ball.y = b.y + b.height + g.ball.radius - 1;
+            g.ball.vx = 0;
+            g.ball.vy = -200;
+            g.update(DT);
+            return assertResult(g.score === 10, '10 points', `${g.score} points`);
+          }
+        },
+        {
+          name: 'Score updates correctly after each brick hit',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            const b1 = g.bricks.find(br => br.row === 7 && br.col === 2);
+            const b2 = g.bricks.find(br => br.row === 0 && br.col === 2);
+            g.ball.x = b1.x + b1.width / 2;
+            g.ball.y = b1.y + b1.height + g.ball.radius - 1;
+            g.ball.vx = 0;
+            g.ball.vy = -200;
+            g.update(DT);
+            const s1 = g.score;
+
+            g.ball.x = b2.x + b2.width / 2;
+            g.ball.y = b2.y - g.ball.radius + 1;
+            g.ball.vx = 0;
+            g.ball.vy = 200;
+            g.update(DT);
+            const s2 = g.score;
+
+            return assertResult(
+              s1 === b1.points && s2 === b1.points + b2.points,
+              `after hit 1: ${b1.points}, after hit 2: ${b1.points + b2.points}`,
+              `after hit 1: ${s1}, after hit 2: ${s2}`
+            );
+          }
+        },
+        {
+          name: 'Particle burst appears at destroyed brick position (check particles array length > 0)',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            const b = g.bricks.find(br => br.row === 7 && br.col === 3);
+            g.ball.x = b.x + b.width / 2;
+            g.ball.y = b.y + b.height + g.ball.radius - 1;
+            g.ball.vx = 0;
+            g.ball.vy = -200;
+            g.update(DT);
+            const count = g.particles.length;
+            return assertResult(
+              count >= 6 && count <= 8,
+              '6-8 particles spawned',
+              `${count} particles`
+            );
+          }
+        },
+
+        // --- SCORE & LIVES ---
+        {
+          section: 'SCORE & LIVES',
+          name: 'Initial score is 0',
+          run() {
+            g.resetGame();
+            return assertResult(g.score === 0, '0', `${g.score}`);
+          }
+        },
+        {
+          name: 'Initial lives is 3',
+          run() {
+            g.resetGame();
+            return assertResult(g.lives === 3, '3', `${g.lives}`);
+          }
+        },
+        {
+          name: 'Losing ball decrements lives',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.ball.x = 400;
+            g.ball.y = g.canvas.height + 20;
+            g.ball.vy = 200;
+            g.update(DT);
+            return assertResult(g.lives === 2, '2', `${g.lives}`);
+          }
+        },
+        {
+          name: 'Lives display shows correct heart count',
+          run() {
+            g.resetGame();
+            g.lives = 3;
+            const d3 = captureDrawnTexts(g).find(c => c.text.includes('♥'))?.text || '';
+            g.lives = 2;
+            const d2 = captureDrawnTexts(g).find(c => c.text.includes('♥'))?.text || '';
+            g.lives = 1;
+            const d1 = captureDrawnTexts(g).find(c => c.text.includes('♥'))?.text || '';
+            const countHearts = s => (s.match(/♥/g) || []).length;
+            return assertResult(
+              countHearts(d3) === 3 && countHearts(d2) === 2 && countHearts(d1) === 1,
+              '3, 2, 1 hearts drawn',
+              `'${d3}', '${d2}', '${d1}'`
+            );
+          }
+        },
+        {
+          name: 'Score persists across ball resets (within same game)',
+          run() {
+            g.resetGame();
+            g.score = 150;
+            g.state = 'playing';
+            g.lives = 3;
+            g.ball.x = 400;
+            g.ball.y = g.canvas.height + 20;
+            g.ball.vy = 200;
+            g.update(DT);
+            return assertResult(
+              g.state === 'ready' && g.score === 150 && g.lives === 2,
+              "state='ready', score=150, lives=2",
+              `state='${g.state}', score=${g.score}, lives=${g.lives}`
+            );
+          }
+        },
+
+        // --- VISUALS ---
+        {
+          section: 'VISUALS',
+          name: 'Canvas is 800x600',
+          run() {
+            return assertResult(
+              g.canvas.width === 800 && g.canvas.height === 600,
+              '800x600',
+              `${g.canvas.width}x${g.canvas.height}`
+            );
+          }
+        },
+        {
+          name: 'Ball trail has 5 positions stored',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.ball.x = 400;
+            g.ball.y = 400;
+            g.ball.vx = 60;
+            g.ball.vy = 0;
+            for (let i = 0; i < 8; i++) g.update(DT);
+            return assertResult(
+              g.trail.length === 5,
+              '5 trail positions',
+              `${g.trail.length} trail positions`
+            );
+          }
+        },
+        {
+          name: 'Score popup appears at brick position and fades (check alpha decreases over frames)',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            const b = g.bricks.find(br => br.row === 7 && br.col === 5);
+            g.ball.x = b.x + b.width / 2;
+            g.ball.y = b.y + b.height + g.ball.radius - 1;
+            g.ball.vx = 0;
+            g.ball.vy = -200;
+            g.update(DT);
+            const hasPopup = g.popups.length > 0;
+            const alpha1 = hasPopup ? g.popups[0].alpha : null;
+            const y1 = hasPopup ? g.popups[0].y : null;
+            // Move ball away so no extra collisions
+            g.ball.x = 400;
+            g.ball.y = 450;
+            g.ball.vx = 0;
+            g.ball.vy = 0;
+            for (let i = 0; i < 10; i++) g.update(DT);
+            const alpha2 = g.popups.length > 0 ? g.popups[0].alpha : 0;
+            const y2 = g.popups.length > 0 ? g.popups[0].y : y1;
+            return assertResult(
+              hasPopup && alpha2 < alpha1 && y2 < y1,
+              'popup spawns, floats up, alpha decreases',
+              hasPopup ? `alpha: ${alpha1.toFixed(2)} -> ${alpha2.toFixed(2)}, y: ${y1.toFixed(1)} -> ${y2.toFixed(1)}` : 'no popup spawned'
+            );
+          }
+        },
+        {
+          name: '"PAUSED" text is drawn when state = \'paused\'',
+          run() {
+            g.resetGame();
+            g.state = 'paused';
+            const texts = captureDrawnTexts(g);
+            const found = texts.find(c => c.text === 'PAUSED');
+            return assertResult(
+              Boolean(found),
+              '"PAUSED" drawn on canvas',
+              found ? `"${found.text}" at (${found.x}, ${found.y})` : 'not drawn'
+            );
+          }
+        },
+        {
+          name: '"Level 1" text is visible top-center',
+          run() {
+            g.resetGame();
+            const texts = captureDrawnTexts(g);
+            const found = texts.find(c => c.text === 'Level 1');
+            const topCenter = found && approxEqual(found.x, 400, 10) && found.y < 50;
+            return assertResult(
+              Boolean(topCenter),
+              '"Level 1" near (400, <50)',
+              found ? `"${found.text}" at (${found.x}, ${found.y})` : 'not drawn'
+            );
+          }
+        },
+
+        // --- EDGE CASES ---
+        {
+          section: 'EDGE CASES',
+          name: 'Ball hitting corner of a brick (both x and y velocity invert)',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.bricks.forEach(b => { b.hp = 0; });
+            const target = g.bricks[0];
+            target.hp = 1;
+            // Position ball directly at bottom-right corner at 45° angle
+            g.ball.x = target.x + target.width + 3;
+            g.ball.y = target.y + target.height + 3;
+            g.ball.vx = -200;
+            g.ball.vy = -200;
+            g.update(DT);
+            return assertResult(
+              target.hp === 0 && g.ball.vx > 0 && g.ball.vy > 0,
+              'hp=0, vx > 0 and vy > 0',
+              `hp=${target.hp}, vx=${g.ball.vx.toFixed(1)}, vy=${g.ball.vy.toFixed(1)}`
+            );
+          }
+        },
+        {
+          name: 'Ball hitting two bricks simultaneously (both destroyed, score added twice)',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            const b1 = g.bricks.find(br => br.row === 7 && br.col === 0);
+            const b2 = g.bricks.find(br => br.row === 7 && br.col === 1);
+            const gapCenterX = b1.x + b1.width + (b2.x - (b1.x + b1.width)) / 2;
+            g.ball.x = gapCenterX;
+            g.ball.y = b1.y + b1.height + 3.5;
+            g.ball.vx = 0;
+            g.ball.vy = -100;
+            g.update(DT);
+            const expectedScore = b1.points + b2.points;
+            return assertResult(
+              b1.hp === 0 && b2.hp === 0 && g.score === expectedScore,
+              `both hp=0, score=${expectedScore}`,
+              `b1.hp=${b1.hp}, b2.hp=${b2.hp}, score=${g.score}`
+            );
+          }
+        },
+        {
+          name: 'Paddle at extreme left, ball hits left edge of paddle',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.paddle.x = 0;
+            g.ball.x = 2;
+            g.ball.y = g.paddle.y - g.ball.radius - 1;
+            g.ball.vx = -50;
+            g.ball.vy = 300;
+            g.update(DT);
+            return assertResult(
+              g.ball.vy < 0 && g.ball.vx < 0 && g.paddle.x === 0,
+              'bounces upward-left, paddle clamped at 0',
+              `vx=${g.ball.vx.toFixed(1)}, vy=${g.ball.vy.toFixed(1)}, paddle.x=${g.paddle.x}`
+            );
+          }
+        },
+        {
+          name: "Rapid spacebar presses during 'ready' don't double-launch",
+          run() {
+            g.resetGame();
+            pressKey(win, ' ', 'Space');
+            const firstVx = g.ball.vx;
+            const firstVy = g.ball.vy;
+            // Rapid subsequent presses while playing should NOT change launch velocity or re-launch
+            pressKey(win, ' ', 'Space');
+            pressKey(win, ' ', 'Space');
+            pressKey(win, ' ', 'Space');
+            return assertResult(
+              g.state === 'playing' && g.ball.vx === firstVx && g.ball.vy === firstVy,
+              'velocity unchanged after extra space presses',
+              `first=(${firstVx.toFixed(2)}, ${firstVy.toFixed(2)}), after=(${g.ball.vx.toFixed(2)}, ${g.ball.vy.toFixed(2)})`
+            );
+          }
+        },
+        {
+          name: "Pressing 'R' mid-play resets everything (score, lives, bricks, ball position)",
+          run() {
+            g.resetGame();
+            pressKey(win, ' ', 'Space');
+            g.score = 200;
+            g.lives = 1;
+            g.bricks[0].hp = 0;
+            g.bricks[1].hp = 0;
+            g.ball.x = 123;
+            g.ball.y = 234;
+            pressKey(win, 'r', 'KeyR');
+            const intact = g.bricks.filter(b => b.hp === 1).length;
+            const expectedBallX = g.paddle.x + g.paddle.width / 2;
+            const expectedBallY = g.paddle.y - g.ball.radius - 1;
+            return assertResult(
+              g.state === 'ready' &&
+                g.score === 0 &&
+                g.lives === 3 &&
+                intact === 80 &&
+                approxEqual(g.ball.x, expectedBallX, 0.5) &&
+                approxEqual(g.ball.y, expectedBallY, 0.5),
+              "state='ready', score=0, lives=3, 80 bricks, ball on paddle",
+              `state='${g.state}', score=${g.score}, lives=${g.lives}, bricks=${intact}, ball=(${g.ball.x.toFixed(1)}, ${g.ball.y.toFixed(1)})`
+            );
+          }
+        },
+        {
+          name: 'Ball launch angle is within ±15° of vertical (check initial velocity vector)',
+          run() {
+            let maxObserved = 0;
+            let anyNonZero = false;
+            let allUp = true;
+            for (let i = 0; i < 40; i++) {
+              g.resetGame();
+              pressKey(win, ' ', 'Space');
+              if (g.ball.vy >= 0) allUp = false;
+              const angleDeg = Math.abs(Math.atan2(g.ball.vx, -g.ball.vy) * 180 / Math.PI);
+              if (angleDeg > 0.01) anyNonZero = true;
+              if (angleDeg > maxObserved) maxObserved = angleDeg;
+            }
+            return assertResult(
+              allUp && anyNonZero && maxObserved <= 15.05,
+              'all launches upward, |angle| <= 15°',
+              `allUp=${allUp}, maxObserved=${maxObserved.toFixed(2)}°`
+            );
+          }
+        }
+      ];
+    }
+
+    function runAllTests() {
+      errorBanner.style.display = 'none';
+      resultsBody.innerHTML = '';
+
+      let win;
+      try {
+        win = iframe.contentWindow;
+        if (!win || !win.__brickBreaker) {
+          throw new Error('Game API (__brickBreaker) not found in iframe. Ensure index.html loaded cleanly.');
+        }
+      } catch (err) {
+        errorBanner.style.display = 'block';
+        errorBanner.textContent = `Unable to access game iframe: ${err.message}. If opening via file:// in Chrome, serve this folder over HTTP (e.g., python3 -m http.server).`;
+        statusText.textContent = 'Error accessing iframe';
+        summaryBar.textContent = '0/0 tests passed';
+        summaryBar.className = 'summary has-fail';
+        return;
+      }
+
+      const g = win.__brickBreaker;
+      const tests = buildTests(win, g);
+
+      let passedCount = 0;
+      const totalCount = tests.length;
+
+      for (const t of tests) {
+        if (t.section) {
+          const secRow = document.createElement('tr');
+          secRow.className = 'section-row';
+          const secCell = document.createElement('td');
+          secCell.colSpan = 4;
+          secCell.textContent = t.section;
+          secRow.appendChild(secCell);
+          resultsBody.appendChild(secRow);
+        }
+
+        let res;
+        try {
+          res = t.run();
+        } catch (err) {
+          res = { passed: false, expected: 'No error', actual: `Error: ${err.message}` };
+        }
+
+        if (res.passed) passedCount += 1;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(t.name)}</td>
+          <td>${escapeHtml(res.expected)}</td>
+          <td>${escapeHtml(res.actual)}</td>
+          <td><span class="badge ${res.passed ? 'pass' : 'fail'}">${res.passed ? 'PASS' : 'FAIL'}</span></td>
+        `;
+        resultsBody.appendChild(tr);
+      }
+
+      // Restore clean ready state after tests finish
+      g.resetGame();
+      g.draw();
+
+      summaryBar.textContent = `${passedCount}/${totalCount} tests passed`;
+      summaryBar.className = `summary ${passedCount === totalCount ? 'all-pass' : 'has-fail'}`;
+      statusText.textContent = `Completed ${totalCount} tests`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    rerunBtn.addEventListener('click', runAllTests);
+
+    iframe.addEventListener('load', () => {
+      // Wait briefly so the game's initial script finishes executing
+      setTimeout(runAllTests, 50);
+    });
+  </script>
+</body>
+</html>
