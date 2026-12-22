@@ -434,7 +434,10 @@
       }
 
       function draw() {
-        canvas.style.cursor = state === 'playing' ? 'none' : 'default';
+        const desiredCursor = state === 'playing' ? 'none' : 'default';
+        if (canvas.style.cursor !== desiredCursor) {
+          canvas.style.cursor = desiredCursor;
+        }
         // Clear canvas
         ctx.clearRect(0, 0, WIDTH, HEIGHT);
         ctx.fillStyle = '#121226';
