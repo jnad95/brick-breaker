@@ -440,6 +440,20 @@
             );
           }
         },
+        {
+          name: 'Window blur clears held paddle movement keys',
+          run() {
+            g.resetGame();
+            dispatchKey(win, 'keydown', 'ArrowLeft', 'ArrowLeft');
+            const heldBefore = g.keys.left;
+            win.dispatchEvent(new win.Event('blur'));
+            return assertResult(
+              heldBefore === true && g.keys.left === false && g.keys.right === false,
+              'keys.left=true before blur, both false after blur',
+              `before=${heldBefore}, after=(left:${g.keys.left}, right:${g.keys.right})`
+            );
+          }
+        },
 
         // --- BALL PHYSICS ---
         {
@@ -714,10 +728,11 @@
             g.ball.vy = -200;
             g.update(DT);
             const count = g.particles.length;
+            const allMatchMaxLife = g.particles.every(p => p.maxLife === p.life && approxEqual(p.alpha, 1, 0.001));
             return assertResult(
-              count >= 6 && count <= 8,
-              '6-8 particles spawned',
-              `${count} particles`
+              count >= 6 && count <= 8 && allMatchMaxLife,
+              '6-8 particles spawned with alpha=1 and maxLife=life',
+              `${count} particles, validAlpha=${allMatchMaxLife}`
             );
           }
         },
@@ -873,6 +888,26 @@
             );
           }
         },
+        {
+          name: 'Cursor is hidden only while playing and canvas has aria-label',
+          run() {
+            g.resetGame();
+            g.draw();
+            const readyCursor = g.canvas.style.cursor;
+            g.state = 'playing';
+            g.draw();
+            const playingCursor = g.canvas.style.cursor;
+            g.state = 'paused';
+            g.draw();
+            const pausedCursor = g.canvas.style.cursor;
+            const aria = g.canvas.getAttribute('aria-label');
+            return assertResult(
+              readyCursor === 'default' && playingCursor === 'none' && pausedCursor === 'default' && Boolean(aria),
+              "cursor: default/none/default, aria-label present",
+              `ready='${readyCursor}', playing='${playingCursor}', paused='${pausedCursor}', aria='${aria}'`
+            );
+          }
+        },
 
         // --- EDGE CASES ---
         {
@@ -999,6 +1034,28 @@
               allUp && anyNonZero && maxObserved <= 15.05,
               'all launches upward, |angle| <= 15°',
               `allUp=${allUp}, maxObserved=${maxObserved.toFixed(2)}°`
+            );
+          }
+        },
+        {
+          name: 'Near-horizontal brick bounce enforces minimum vertical velocity',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.bricks.forEach(b => { b.hp = 0; });
+            const target = g.bricks[0];
+            target.hp = 1;
+            g.ball.x = target.x - g.ball.radius + 1;
+            g.ball.y = target.y + target.height / 2;
+            g.ball.vx = 320;
+            g.ball.vy = 1;
+            g.update(DT);
+            const speed = Math.hypot(g.ball.vx, g.ball.vy);
+            const ratio = Math.abs(g.ball.vy) / speed;
+            return assertResult(
+              target.hp === 0 && ratio >= 0.199,
+              '|vy|/speed >= 0.20',
+              `|vy|/speed = ${ratio.toFixed(3)} (vy=${g.ball.vy.toFixed(1)})`
             );
           }
         }

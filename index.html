@@ -28,12 +28,18 @@
       border: 2px solid #2e2e54;
       border-radius: 6px;
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
-      cursor: none;
+      max-width: calc(100vw - 16px);
+      max-height: calc(100vh - 16px);
+      width: auto;
+      height: auto;
+      aspect-ratio: 800 / 600;
     }
   </style>
 </head>
 <body>
-  <canvas id="gameCanvas" width="800" height="600"></canvas>
+  <canvas id="gameCanvas" width="800" height="600" role="img" aria-label="Brick Breaker arcade game">
+    Your browser does not support the HTML5 Canvas element required to play Brick Breaker.
+  </canvas>
 
   <script>
     (() => {
@@ -77,6 +83,7 @@
       const BALL_BASE_SPEED = 320; // px/s
       const BALL_MAX_SPEED = 650; // px/s
       const BALL_SPEED_FACTOR = 1.015;
+      const MIN_VERTICAL_SPEED_RATIO = 0.2;
       const LAUNCH_MAX_ANGLE_DEG = 15;
       const PADDLE_MAX_BOUNCE_ANGLE = Math.PI / 3; // 60 degrees
       const TRAIL_LENGTH = 5;
@@ -142,6 +149,18 @@
         }
       }
 
+      function enforceMinVerticalSpeed() {
+        const speed = Math.hypot(ball.vx, ball.vy);
+        if (speed <= 0) return;
+        const minVy = speed * MIN_VERTICAL_SPEED_RATIO;
+        if (Math.abs(ball.vy) < minVy) {
+          const signY = ball.vy >= 0 ? 1 : -1;
+          const signX = ball.vx >= 0 ? 1 : -1;
+          ball.vy = signY * minVy;
+          ball.vx = signX * Math.sqrt(Math.max(0, speed * speed - ball.vy * ball.vy));
+        }
+      }
+
       function resetBall() {
         ball.x = paddle.x + paddle.width / 2;
         ball.y = paddle.y - ball.radius - 1;
@@ -179,6 +198,7 @@
         for (let i = 0; i < count; i++) {
           const angle = Math.random() * Math.PI * 2;
           const speed = 60 + Math.random() * 140;
+          const life = 0.4 + Math.random() * 0.25;
           particles.push({
             x,
             y,
@@ -187,8 +207,8 @@
             size: 3 + Math.random() * 3,
             color,
             alpha: 1,
-            life: 0.4 + Math.random() * 0.25,
-            maxLife: 0.65
+            life,
+            maxLife: life
           });
         }
       }
@@ -233,7 +253,11 @@
       }
 
       function update(dt) {
-        if (state === 'paused' || state === 'gameover' || state === 'won') {
+        if (state === 'paused') {
+          return;
+        }
+        if (state === 'gameover' || state === 'won') {
+          updateParticlesAndPopups(dt);
           return;
         }
 
@@ -383,6 +407,7 @@
             ball.vx *= ratio;
             ball.vy *= ratio;
             ball.speed = newSpeed;
+            enforceMinVerticalSpeed();
           }
 
           // Check win condition
@@ -409,6 +434,10 @@
       }
 
       function draw() {
+        const desiredCursor = state === 'playing' ? 'none' : 'default';
+        if (canvas.style.cursor !== desiredCursor) {
+          canvas.style.cursor = desiredCursor;
+        }
         // Clear canvas
         ctx.clearRect(0, 0, WIDTH, HEIGHT);
         ctx.fillStyle = '#121226';
@@ -601,11 +630,23 @@
         }
       });
 
+      function clearMovementKeys() {
+        keys.left = false;
+        keys.right = false;
+      }
+
       window.addEventListener('keyup', (e) => {
         if (e.code === 'ArrowLeft') {
           keys.left = false;
         } else if (e.code === 'ArrowRight') {
           keys.right = false;
+        }
+      });
+
+      window.addEventListener('blur', clearMovementKeys);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          clearMovementKeys();
         }
       });
 
