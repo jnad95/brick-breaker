@@ -728,10 +728,11 @@
             g.ball.vy = -200;
             g.update(DT);
             const count = g.particles.length;
+            const allMatchMaxLife = g.particles.every(p => p.maxLife === p.life && approxEqual(p.alpha, 1, 0.001));
             return assertResult(
-              count >= 6 && count <= 8,
-              '6-8 particles spawned',
-              `${count} particles`
+              count >= 6 && count <= 8 && allMatchMaxLife,
+              '6-8 particles spawned with alpha=1 and maxLife=life',
+              `${count} particles, validAlpha=${allMatchMaxLife}`
             );
           }
         },
