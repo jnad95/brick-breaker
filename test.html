@@ -440,6 +440,20 @@
             );
           }
         },
+        {
+          name: 'Window blur clears held paddle movement keys',
+          run() {
+            g.resetGame();
+            dispatchKey(win, 'keydown', 'ArrowLeft', 'ArrowLeft');
+            const heldBefore = g.keys.left;
+            win.dispatchEvent(new win.Event('blur'));
+            return assertResult(
+              heldBefore === true && g.keys.left === false && g.keys.right === false,
+              'keys.left=true before blur, both false after blur',
+              `before=${heldBefore}, after=(left:${g.keys.left}, right:${g.keys.right})`
+            );
+          }
+        },
 
         // --- BALL PHYSICS ---
         {
