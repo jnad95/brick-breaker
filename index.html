@@ -77,6 +77,7 @@
       const BALL_BASE_SPEED = 320; // px/s
       const BALL_MAX_SPEED = 650; // px/s
       const BALL_SPEED_FACTOR = 1.015;
+      const MIN_VERTICAL_SPEED_RATIO = 0.2;
       const LAUNCH_MAX_ANGLE_DEG = 15;
       const PADDLE_MAX_BOUNCE_ANGLE = Math.PI / 3; // 60 degrees
       const TRAIL_LENGTH = 5;
@@ -139,6 +140,18 @@
               hp: 1
             });
           }
+        }
+      }
+
+      function enforceMinVerticalSpeed() {
+        const speed = Math.hypot(ball.vx, ball.vy);
+        if (speed <= 0) return;
+        const minVy = speed * MIN_VERTICAL_SPEED_RATIO;
+        if (Math.abs(ball.vy) < minVy) {
+          const signY = ball.vy >= 0 ? 1 : -1;
+          const signX = ball.vx >= 0 ? 1 : -1;
+          ball.vy = signY * minVy;
+          ball.vx = signX * Math.sqrt(Math.max(0, speed * speed - ball.vy * ball.vy));
         }
       }
 
@@ -383,6 +396,7 @@
             ball.vx *= ratio;
             ball.vy *= ratio;
             ball.speed = newSpeed;
+            enforceMinVerticalSpeed();
           }
 
           // Check win condition

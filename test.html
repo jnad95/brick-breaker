@@ -1015,6 +1015,28 @@
               `allUp=${allUp}, maxObserved=${maxObserved.toFixed(2)}°`
             );
           }
+        },
+        {
+          name: 'Near-horizontal brick bounce enforces minimum vertical velocity',
+          run() {
+            g.resetGame();
+            g.state = 'playing';
+            g.bricks.forEach(b => { b.hp = 0; });
+            const target = g.bricks[0];
+            target.hp = 1;
+            g.ball.x = target.x - g.ball.radius + 1;
+            g.ball.y = target.y + target.height / 2;
+            g.ball.vx = 320;
+            g.ball.vy = 1;
+            g.update(DT);
+            const speed = Math.hypot(g.ball.vx, g.ball.vy);
+            const ratio = Math.abs(g.ball.vy) / speed;
+            return assertResult(
+              target.hp === 0 && ratio >= 0.199,
+              '|vy|/speed >= 0.20',
+              `|vy|/speed = ${ratio.toFixed(3)} (vy=${g.ball.vy.toFixed(1)})`
+            );
+          }
         }
       ];
     }
