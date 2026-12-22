@@ -888,6 +888,26 @@
             );
           }
         },
+        {
+          name: 'Cursor is hidden only while playing and canvas has aria-label',
+          run() {
+            g.resetGame();
+            g.draw();
+            const readyCursor = g.canvas.style.cursor;
+            g.state = 'playing';
+            g.draw();
+            const playingCursor = g.canvas.style.cursor;
+            g.state = 'paused';
+            g.draw();
+            const pausedCursor = g.canvas.style.cursor;
+            const aria = g.canvas.getAttribute('aria-label');
+            return assertResult(
+              readyCursor === 'default' && playingCursor === 'none' && pausedCursor === 'default' && Boolean(aria),
+              "cursor: default/none/default, aria-label present",
+              `ready='${readyCursor}', playing='${playingCursor}', paused='${pausedCursor}', aria='${aria}'`
+            );
+          }
+        },
 
         // --- EDGE CASES ---
         {
